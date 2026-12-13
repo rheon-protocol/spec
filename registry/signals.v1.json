@@ -617,6 +617,10 @@
           },
           "monitor_id": {
             "type": "string"
+          },
+          "ts": {
+            "type": "string",
+            "description": "RFC 3339 with offset. When the producer wrote the record. Present when the signal is stored in a ledger rather than streamed (Marrow's web copy, #175)."
           }
         },
         "required": [
@@ -638,11 +642,28 @@
           "text": {
             "type": "string"
           },
+          "prev_text": {
+            "type": "string",
+            "description": "The chunk's text in the last snapshot, before this change — so a reader can see what changed, not only that it did (Marrow's web copy, #175)."
+          },
+          "noise": {
+            "type": "string",
+            "enum": ["fetch-date", "relative-time", "numbers-only"],
+            "description": "Present when the change is likely not an edit, and why. fetch-date: only dates moved, each forward to a day between the two reads (the page writes the day it was made). relative-time: only 'N units ago' moved, by about the time between the two reads. numbers-only: nothing but digits moved — a version, a price or a limit can be this, so it is a hint to read, not to skip. Absent: a change no rule explains (Marrow's web copy, #175)."
+          },
           "url": {
             "type": "string"
           },
           "monitor_id": {
             "type": "string"
+          },
+          "ts": {
+            "type": "string",
+            "description": "RFC 3339 with offset. When the producer wrote the record. Present when the signal is stored in a ledger rather than streamed (Marrow's web copy, #175)."
+          },
+          "prev_anchor": {
+            "type": "string",
+            "description": "The anchor the chunk had in the last snapshot, when it differs from anchor."
           }
         },
         "required": [
@@ -666,6 +687,14 @@
           },
           "monitor_id": {
             "type": "string"
+          },
+          "ts": {
+            "type": "string",
+            "description": "RFC 3339 with offset. When the producer wrote the record. Present when the signal is stored in a ledger rather than streamed (Marrow's web copy, #175)."
+          },
+          "prev_anchor": {
+            "type": "string",
+            "description": "The anchor the chunk had in the last snapshot, when it differs from anchor."
           }
         },
         "required": [
@@ -689,6 +718,14 @@
           },
           "monitor_id": {
             "type": "string"
+          },
+          "ts": {
+            "type": "string",
+            "description": "RFC 3339 with offset. When the producer wrote the record. Present when the signal is stored in a ledger rather than streamed (Marrow's web copy, #175)."
+          },
+          "text": {
+            "type": "string",
+            "description": "The text the removed chunk had in the last snapshot."
           }
         },
         "required": [
@@ -728,6 +765,22 @@
           },
           "monitor_id": {
             "type": "string"
+          },
+          "ts": {
+            "type": "string",
+            "description": "RFC 3339 with offset. When the producer wrote the record. Present when the signal is stored in a ledger rather than streamed (Marrow's web copy, #175)."
+          },
+          "extractor": {
+            "type": "string",
+            "description": "The version of the extractor that produced the body (Marrow's web copy: the worker's git commit). When it differs from the last read, change_status is extractor-changed rather than changed, because the body may have moved without the page changing."
+          },
+          "why": {
+            "type": "string",
+            "description": "Why a read did not produce a comparison, when it did not (change_status failed): the stop reason, named."
+          },
+          "fetched": {
+            "type": "string",
+            "description": "How this read knew what it knew: not-modified (a conditional request answered 304), same-bytes (no validator, but the site sent the same bytes as last time; the body was not read in either case) or read (the worker read the body)."
           }
         },
         "required": [
@@ -3310,6 +3363,52 @@
         "required": ["path"]
       }
     },
+    "command:found": {
+      "description": "One match of a name on PATH (rheon-which), in the order they win: the first one (wins) is what a program started by that name runs. placed_by names the rheon tool that put it on the shelf; null is anything else (by hand, another package manager).",
+      "plain": "{path}",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "name": {"type": "string", "description": "the name looked up, as given"},
+          "path": {"type": "string", "description": "the match as PATH spells it, / on every OS"},
+          "rank": {"type": "integer", "minimum": 0, "description": "0 is the first match"},
+          "wins": {"type": "boolean", "description": "true for rank 0 -- the one that runs"},
+          "dir": {"type": "string"},
+          "ext": {"type": ["string", "null"], "description": "the extension Windows matched (.exe, .cmd ...); null elsewhere"},
+          "link_target": {"type": ["string", "null"]},
+          "same_file_as": {"type": ["integer", "null"], "description": "the rank of an earlier match that is the same file"},
+          "placed_by": {"type": ["string", "null"], "description": "the rheon declaration (id) that put it on the shelf"}
+        },
+        "required": ["name", "path", "rank", "wins", "dir", "ext", "link_target", "same_file_as", "placed_by"]
+      }
+    },
+    "command:missing": {
+      "description": "A name with no match on PATH (rheon-which). Aliases, functions and builtins of the calling shell are not visible from another program, so they are missing here too.",
+      "plain": "{name}: not found",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "name": {"type": "string"},
+          "path": {"type": "null"}
+        },
+        "required": ["name", "path"]
+      }
+    },
+    "file-type:observed": {
+      "description": "What kind of file one path is (rheon-file), the records version of file: the MIME type and charset GNU file would give for the common formats, from the leading bytes. A path that could not be read is a record with the four fields null.",
+      "plain": "{path}: {mime}; charset={encoding}",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "path": {"type": "string", "description": "as named; \"-\" for the data on stdin"},
+          "mime": {"type": ["string", "null"], "description": "e.g. image/png, text/plain, inode/directory"},
+          "encoding": {"type": ["string", "null"], "description": "us-ascii, utf-8, iso-8859-1, unknown-8bit, utf-16le, utf-16be or binary"},
+          "kind": {"type": ["string", "null"], "description": "a coarse class: image, audio, video, archive, document, database, executable, font, text, binary, directory, symlink, empty, special"},
+          "description": {"type": ["string", "null"], "description": "the line file prints without -i, e.g. PNG image data"}
+        },
+        "required": ["path", "mime", "encoding", "kind", "description"]
+      }
+    },
     "identity:observed": {
       "description": "Who the process runs as (rheon-id), the records version of id. On Windows uid / gid are null and sid / domain carry the identity. A value the platform does not have is null, never 0 or a guess.",
       "plain": "uid={uid}({user}) gid={gid}({group})",
@@ -3801,6 +3900,10 @@
       "schema": {
         "type": "object",
         "properties": {
+          "title": {
+            "type": "string",
+            "description": "The browser extension's own log only: the tab's title at the time, whole."
+          },
           "ts": {
             "type": "string",
             "description": "RFC 3339. When the producer wrote the record (the MCP server's clock)."
@@ -3981,6 +4084,18 @@
       "schema": {
         "type": "object",
         "properties": {
+          "why": {
+            "type": "string",
+            "description": "Why the session ended when the agent did not close it (Marrow: 'the share ended when the extension restarted'). Absent when the agent closed it."
+          },
+          "url": {
+            "type": "string",
+            "description": "The browser extension's own log only: the tab's URL, origin + path + parameter names."
+          },
+          "title": {
+            "type": "string",
+            "description": "The browser extension's own log only: the tab's title at the time, whole."
+          },
           "ts": {
             "type": "string",
             "description": "RFC 3339. When the producer wrote the record (the MCP server's clock)."
@@ -4003,11 +4118,26 @@
         ]
       }
     },
+    "browser:shutdown": {
+      "description": "A Chrome that a marrow server launched itself was asked to quit (marrow's hand_shutdown, `browser: launched`). Never the person's own Chrome. Closes every tab in it, other servers' included.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "outcome": { "type": "string", "enum": ["quit", "not-running", "failed"], "description": "quit: asked and done. not-running: no launched Chrome was up on the profile, so nothing was quit (and none was started). failed: it could not be reached to quit; it may still be running." },
+          "pages_closed": { "type": "integer", "description": "Sessions of THIS server closed on the way. Other servers' tabs in the same Chrome are not counted." },
+          "browser": { "type": "string", "enum": ["launched"], "description": "Which Chrome: always `launched` here." },
+          "ts": { "type": "string", "description": "When, ISO-8601." }
+        },
+        "required": ["outcome", "pages_closed"]
+      }
+    },
     "page:captured": {
       "description": "A screenshot was taken (hand_screenshot). Size only; the image is never written. Producers: marrow-browse (its own Chrome) and a browser extension (the person's Chrome); `source` says which. The journal stays local: page bodies, typed text and query values are never written; control labels are kept whole.",
       "schema": {
         "type": "object",
         "properties": {
+          "outcome": { "type": "string", "enum": ["late"], "description": "Absent when an image came back. late: no frame within the bound (marrow's screenshot, Marrow #186), so no image was returned and the reply named why; bytes is 0." },
+          "visibility": { "type": "string", "description": "With outcome late: document.visibilityState as the page answered it (hidden / visible), or ? when it did not answer." },
           "ts": {
             "type": "string",
             "description": "RFC 3339. When the producer wrote the record (the MCP server's clock)."
@@ -5044,6 +5174,1488 @@
           "column",
           "before",
           "after"
+        ]
+      }
+    },
+    "deck:observed": {
+      "description": "The deck NaviiSlide (a presentation app) has open, as asked: `status`, or the answer to a command that turned the page (goto / next / prev / first / last / blackout), which is the state after the move. Written on the app's agent socket (a named pipe on Windows) and by its CLI.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ts": {
+            "type": "string",
+            "description": "RFC 3339 with offset. When the state was read."
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The open deck, absolute, spelled with / on every OS. null when no deck is open."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "none",
+              "pdf",
+              "markdown"
+            ],
+            "description": "What the open deck is."
+          },
+          "page": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The slide shown, counted from 1 as a person says \"the third slide\". null when the deck is empty."
+          },
+          "total": {
+            "type": "integer",
+            "description": "How many slides the deck has."
+          },
+          "blackout": {
+            "type": "boolean",
+            "description": "true while the projector is blacked out."
+          },
+          "seq": {
+            "type": "integer",
+            "description": "Grows with every change, so two states can be told apart without comparing them field by field."
+          },
+          "view": {
+            "type": "boolean",
+            "description": "true when the app was started as the single-window viewer (--view); false when presenting with a presenter and a projector window."
+          },
+          "windows": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The windows open now (presenter, projector)."
+          }
+        },
+        "required": [
+          "kind",
+          "total",
+          "seq"
+        ]
+      }
+    },
+    "deck:changed": {
+      "description": "Something about NaviiSlide's open deck changed, told to an agent running `watch`: a page turned by a person or an agent, a blackout, another deck opened, or the file saved with more or fewer slides. The fields are those of deck:observed. Only a state that differs from the last one told is written, and several changes in a row arrive as the one state they ended in. A watch has no terminator: it runs until the reader hangs up or the app goes away.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ts": {
+            "type": "string",
+            "description": "RFC 3339 with offset. When the state was read."
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The open deck, absolute, spelled with / on every OS. null when no deck is open."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "none",
+              "pdf",
+              "markdown"
+            ],
+            "description": "What the open deck is."
+          },
+          "page": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The slide shown, counted from 1 as a person says \"the third slide\". null when the deck is empty."
+          },
+          "total": {
+            "type": "integer",
+            "description": "How many slides the deck has."
+          },
+          "blackout": {
+            "type": "boolean",
+            "description": "true while the projector is blacked out."
+          },
+          "seq": {
+            "type": "integer",
+            "description": "Grows with every change, so two states can be told apart without comparing them field by field."
+          },
+          "view": {
+            "type": "boolean",
+            "description": "true when the app was started as the single-window viewer (--view); false when presenting with a presenter and a projector window."
+          },
+          "windows": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The windows open now (presenter, projector)."
+          }
+        },
+        "required": [
+          "kind",
+          "total",
+          "seq"
+        ]
+      }
+    },
+    "deck:measured": {
+      "description": "What a NaviiSlide window measured of the slide it shows, after drawing it (`look`): where each piece of text and each diagram landed, and the problems found (overflow, a diagram's syntax error, overlaps, text cut off). For an agent writing slides to check its own work without looking at a picture.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ts": {
+            "type": "string",
+            "description": "RFC 3339 with offset. When the measurement came back."
+          },
+          "window": {
+            "type": "string",
+            "description": "The window measured (presenter, projector)."
+          },
+          "look": {
+            "type": "object",
+            "description": "The measurement. `findings` lists the problems; empty means none were found. Coordinates are in the slide's 1920x1080 px."
+          }
+        },
+        "required": [
+          "window",
+          "look"
+        ]
+      }
+    },
+    "slide:read": {
+      "description": "One slide of the deck NaviiSlide has open, read without turning the page (`export`): what an agent reads to answer a question about the talk. A Markdown deck gives the slide as written; a PDF gives only its speaker notes, since its text is drawn rather than kept.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The deck, absolute, spelled with /."
+          },
+          "page": {
+            "type": "integer",
+            "description": "Counted from 1."
+          },
+          "markdown": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The slide's source between its separators, notes included. null for a PDF."
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The speaker notes of the slide. null when it has none."
+          }
+        },
+        "required": [
+          "page"
+        ]
+      }
+    },
+    "request:refused": {
+      "description": "A request the running NaviiSlide could not do, and why: no deck open, no such page, an unknown command, a line that is not a request. Sent alone, with no terminator after it. Its CLI writes it to stderr, leaves stdout empty and exits 1.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Why, in a sentence (e.g. `no page 9: the deck has 3`)."
+          }
+        },
+        "required": [
+          "error"
+        ]
+      }
+    },
+    "slide:captured": {
+      "description": "A picture of the slide NaviiSlide shows, written as a PNG (`shot`): what the audience sees, at the projector's 1920 px width whatever the size of the window. A Markdown slide is taken from the window that shows it (fonts, maths and diagrams as drawn); a PDF page is drawn again by the app's renderer. For an agent writing slides to look at its own work.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ts": {
+            "type": "string",
+            "description": "RFC 3339 with offset. When the picture was written."
+          },
+          "path": {
+            "type": "string",
+            "description": "The PNG written, absolute, spelled with /."
+          },
+          "deck": {
+            "type": "string",
+            "description": "The deck the slide belongs to, absolute, spelled with /."
+          },
+          "page": {
+            "type": "integer",
+            "description": "The slide, counted from 1."
+          },
+          "width": {
+            "type": "integer",
+            "description": "The picture's width in px: 1920."
+          },
+          "height": {
+            "type": "integer",
+            "description": "The picture's height in px (1080 for a 16:9 slide; a PDF page keeps its own shape)."
+          }
+        },
+        "required": [
+          "path",
+          "page"
+        ]
+      }
+    },
+    "search:thin": {
+      "description": "Marrow's search found nothing that mentions the query: emitted instead of result lines, so an empty answer says why. Streamed (marrow-gw search's stdout), not stored.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "why": {
+            "type": "string",
+            "description": "One sentence for a person: what was seen and why none of it was kept."
+          },
+          "candidates": {
+            "type": "integer",
+            "description": "How many results the search backend returned before Marrow's filters."
+          },
+          "after_filters": {
+            "type": "integer",
+            "description": "How many survived the filters (and were then found not to mention the query)."
+          },
+          "seen": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The URLs that were looked at, so an empty answer can be questioned."
+          }
+        },
+        "required": [
+          "why",
+          "candidates",
+          "after_filters"
+        ]
+      }
+    },
+    "search:engines": {
+      "description": "Which of the search backend's engines (SearXNG) answered a Marrow search and which refused. Emitted once per search, before the result lines, including when the answer is search:thin. Streamed, not stored.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "answered": {
+            "type": "array",
+            "description": "Engines that returned results, most results first. results counts the backend's rows before Marrow's filters; a row can come from several engines.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "engine": {
+                  "type": "string"
+                },
+                "results": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "engine",
+                "results"
+              ]
+            }
+          },
+          "refused": {
+            "type": "array",
+            "description": "Engines that did not answer, with the reason the backend gave (e.g. 'access denied', 'CAPTCHA', 'timeout'). Empty means none was named, not that all answered: an empty answered list with an empty refused list means the backend named no engines.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "engine": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "engine",
+                "reason"
+              ]
+            }
+          }
+        },
+        "required": [
+          "answered",
+          "refused"
+        ]
+      }
+    },
+    "share:pressed": {
+      "description": "The person pressed Marrow's toolbar button on a tab — written the moment the press reached the extension, before it did anything. Producer: Marrow's browser extension (under its own `source`), which keeps its own log in the person's Chrome (storage.local, the newest 500) and hands these records to a connected Marrow server, which writes them into its journal with this `ts`. The log stays local: no page content, and URLs carry origin, path and parameter names only.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ts": {
+            "type": "string",
+            "description": "RFC 3339. When it happened, by the extension's clock — a record relayed later keeps it."
+          },
+          "press_id": {
+            "type": "integer",
+            "description": "When the press arrived (ms since the epoch). Pairs share:pressed with what that press did; a share:pressed with no partner is a press that stalled inside the extension."
+          },
+          "url": {
+            "type": "string",
+            "description": "The tab's URL: origin, path and the NAMES of its query parameters, never their values. Empty for a page with no URL."
+          },
+          "title": {
+            "type": "string",
+            "description": "The tab's title at the time, whole (a local log, like control labels)."
+          }
+        },
+        "required": [
+          "press_id",
+          "url"
+        ]
+      }
+    },
+    "share:started": {
+      "description": "A press of the button shared the tab: an agent may now take it (hand_shared). Producer: Marrow's browser extension (under its own `source`), which keeps its own log in the person's Chrome (storage.local, the newest 500) and hands these records to a connected Marrow server, which writes them into its journal with this `ts`. The log stays local: no page content, and URLs carry origin, path and parameter names only.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ts": {
+            "type": "string",
+            "description": "RFC 3339. When it happened, by the extension's clock — a record relayed later keeps it."
+          },
+          "press_id": {
+            "type": "integer",
+            "description": "When the press arrived (ms since the epoch). Pairs share:pressed with what that press did; a share:pressed with no partner is a press that stalled inside the extension."
+          },
+          "url": {
+            "type": "string",
+            "description": "The tab's URL: origin, path and the NAMES of its query parameters, never their values. Empty for a page with no URL."
+          },
+          "title": {
+            "type": "string",
+            "description": "The tab's title at the time, whole (a local log, like control labels)."
+          }
+        },
+        "required": [
+          "press_id",
+          "url"
+        ]
+      }
+    },
+    "share:stopped": {
+      "description": "The person stopped sharing a tab. Producer: Marrow's browser extension (under its own `source`), which keeps its own log in the person's Chrome (storage.local, the newest 500) and hands these records to a connected Marrow server, which writes them into its journal with this `ts`. The log stays local: no page content, and URLs carry origin, path and parameter names only.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ts": {
+            "type": "string",
+            "description": "RFC 3339. When it happened, by the extension's clock — a record relayed later keeps it."
+          },
+          "press_id": {
+            "type": "integer",
+            "description": "When the press arrived (ms since the epoch). Pairs share:pressed with what that press did; a share:pressed with no partner is a press that stalled inside the extension."
+          },
+          "url": {
+            "type": "string",
+            "description": "The tab's URL: origin, path and the NAMES of its query parameters, never their values. Empty for a page with no URL."
+          },
+          "title": {
+            "type": "string",
+            "description": "The tab's title at the time, whole (a local log, like control labels)."
+          },
+          "by": {
+            "type": "string",
+            "enum": [
+              "button",
+              "status-page"
+            ],
+            "description": "Which control: the toolbar button on the tab, or Stop sharing on Marrow's status tab (no press_id then)."
+          }
+        },
+        "required": [
+          "url",
+          "by"
+        ]
+      }
+    },
+    "share:refused": {
+      "description": "A press of the button shared nothing because the tab cannot be shared (Chrome's own pages, other extensions'). Producer: Marrow's browser extension (under its own `source`), which keeps its own log in the person's Chrome (storage.local, the newest 500) and hands these records to a connected Marrow server, which writes them into its journal with this `ts`. The log stays local: no page content, and URLs carry origin, path and parameter names only.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ts": {
+            "type": "string",
+            "description": "RFC 3339. When it happened, by the extension's clock — a record relayed later keeps it."
+          },
+          "press_id": {
+            "type": "integer",
+            "description": "When the press arrived (ms since the epoch). Pairs share:pressed with what that press did; a share:pressed with no partner is a press that stalled inside the extension."
+          },
+          "url": {
+            "type": "string",
+            "description": "The tab's URL: origin, path and the NAMES of its query parameters, never their values. Empty for a page with no URL."
+          },
+          "title": {
+            "type": "string",
+            "description": "The tab's title at the time, whole (a local log, like control labels)."
+          },
+          "why": {
+            "type": "string",
+            "description": "Why, in a sentence."
+          }
+        },
+        "required": [
+          "press_id",
+          "url",
+          "why"
+        ]
+      }
+    },
+    "share:failed": {
+      "description": "A press of the button failed, or arrived with no tab. Producer: Marrow's browser extension (under its own `source`), which keeps its own log in the person's Chrome (storage.local, the newest 500) and hands these records to a connected Marrow server, which writes them into its journal with this `ts`. The log stays local: no page content, and URLs carry origin, path and parameter names only.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ts": {
+            "type": "string",
+            "description": "RFC 3339. When it happened, by the extension's clock — a record relayed later keeps it."
+          },
+          "press_id": {
+            "type": "integer",
+            "description": "When the press arrived (ms since the epoch). Pairs share:pressed with what that press did; a share:pressed with no partner is a press that stalled inside the extension."
+          },
+          "url": {
+            "type": "string",
+            "description": "The tab's URL: origin, path and the NAMES of its query parameters, never their values. Empty for a page with no URL."
+          },
+          "title": {
+            "type": "string",
+            "description": "The tab's title at the time, whole (a local log, like control labels)."
+          },
+          "why": {
+            "type": "string",
+            "description": "The error, or 'no tab came with the press'."
+          }
+        },
+        "required": [
+          "press_id",
+          "why"
+        ]
+      }
+    },
+    "share:ended": {
+      "description": "A share ended without the person: the extension was reloaded or updated, which empties what it remembered, and a server that still held a session on the tab said so. Only the person's press starts it again. Producer: Marrow's browser extension (under its own `source`), which keeps its own log in the person's Chrome (storage.local, the newest 500) and hands these records to a connected Marrow server, which writes them into its journal with this `ts`. The log stays local: no page content, and URLs carry origin, path and parameter names only.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ts": {
+            "type": "string",
+            "description": "RFC 3339. When it happened, by the extension's clock — a record relayed later keeps it."
+          },
+          "press_id": {
+            "type": "integer",
+            "description": "When the press arrived (ms since the epoch). Pairs share:pressed with what that press did; a share:pressed with no partner is a press that stalled inside the extension."
+          },
+          "url": {
+            "type": "string",
+            "description": "The tab's URL: origin, path and the NAMES of its query parameters, never their values. Empty for a page with no URL."
+          },
+          "title": {
+            "type": "string",
+            "description": "The tab's title at the time, whole (a local log, like control labels)."
+          },
+          "session": {
+            "type": "string",
+            "description": "The Marrow session that held the tab (h_…), when there was one."
+          },
+          "why": {
+            "type": "string",
+            "description": "Why it ended ('the extension restarted')."
+          }
+        },
+        "required": [
+          "url",
+          "why"
+        ]
+      }
+    },
+    "agent:connected": {
+      "description": "An agent's Marrow server connected to the extension. Counted against the last count logged, so a worker that slept and dialled back is not an agent coming and going. Producer: Marrow's browser extension (under its own `source`), which keeps its own log in the person's Chrome (storage.local, the newest 500) and hands these records to a connected Marrow server, which writes them into its journal with this `ts`. The log stays local: no page content, and URLs carry origin, path and parameter names only.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ts": {
+            "type": "string",
+            "description": "RFC 3339. When it happened, by the extension's clock — a record relayed later keeps it."
+          },
+          "agents": {
+            "type": "integer",
+            "description": "How many agents' servers are connected now."
+          }
+        },
+        "required": [
+          "agents"
+        ]
+      }
+    },
+    "agent:disconnected": {
+      "description": "An agent's Marrow server went away. Counted against the last count logged, so a worker that slept and dialled back is not an agent coming and going. Producer: Marrow's browser extension (under its own `source`), which keeps its own log in the person's Chrome (storage.local, the newest 500) and hands these records to a connected Marrow server, which writes them into its journal with this `ts`. The log stays local: no page content, and URLs carry origin, path and parameter names only.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ts": {
+            "type": "string",
+            "description": "RFC 3339. When it happened, by the extension's clock — a record relayed later keeps it."
+          },
+          "agents": {
+            "type": "integer",
+            "description": "How many agents' servers are connected now."
+          }
+        },
+        "required": [
+          "agents"
+        ]
+      }
+    },
+    "page:readopted": {
+      "description": "The browser extension restarted (reloaded or updated) and a Marrow server told it again which tabs it holds. Producers: the Marrow server and its extension (in its own log), each under its own `source`. The journal stays local.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ts": {
+            "type": "string",
+            "description": "RFC 3339. When it was written."
+          },
+          "adopted": {
+            "type": "integer",
+            "description": "Tabs the agent opened (or still-shared tabs) taken back into hand."
+          },
+          "ended": {
+            "type": "integer",
+            "description": "Shares that had ended with the restart — not restored; only the person starts a share."
+          },
+          "gone": {
+            "type": "integer",
+            "description": "Tabs that no longer exist."
+          }
+        },
+        "required": [
+          "adopted",
+          "ended",
+          "gone"
+        ]
+      }
+    },
+    "log:line": {
+      "description": "One line a ComfyUI server printed (its startup, custom nodes' warnings, Python errors with their traceback), as the server's own log keeps it. Producer: a collector beside the server (`source: comfyui`), which reads the newest lines the server keeps in memory (`/internal/logs/raw`) and then subscribes to new ones, so the lines outlive the server's memory and its restarts. Progress bars that rewrite one line in place are kept as their last state only.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ts": {
+            "type": "string",
+            "description": "RFC 3339. When it happened at the server. ComfyUI writes its log times without a zone (the server's local time): a collector reads them in its own zone, which is right when it runs on the same machine, and keeps the server's text in `server_time`."
+          },
+          "server_time": {
+            "type": "string",
+            "description": "The server's own time for the line, as it wrote it (no zone)."
+          },
+          "rx_ts": {
+            "type": "string",
+            "description": "RFC 3339. When the collector received it (§2.05)."
+          },
+          "level": {
+            "type": "string",
+            "description": "DEBUG, INFO, WARNING, ERROR or CRITICAL, from the line's `[LEVEL]` prefix. Absent for output with no prefix (a print, a traceback's lines)."
+          },
+          "text": {
+            "type": "string",
+            "description": "The line without its terminal colour codes and its trailing newline. A message of several lines is one record."
+          },
+          "server": {
+            "type": "string",
+            "description": "The server it came from, as the collector reaches it (`host:port`)."
+          }
+        },
+        "required": [
+          "text"
+        ]
+      }
+    },
+    "run:queued": {
+      "description": "A run was put on a ComfyUI server's queue (by any page or client). Producer: a collector beside a ComfyUI server (`source: comfyui`). The server tells a run's progress only to the page that sent it, so the collector reads the queue and the history whenever the server says the queue changed, and writes what it sees changed.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ts": {
+            "type": "string",
+            "description": "RFC 3339. When it happened: the server's own time for the run when it gives one (the time it was sent; when it started, ended), else when the collector saw it."
+          },
+          "rx_ts": {
+            "type": "string",
+            "description": "RFC 3339. When the collector received it (§2.05)."
+          },
+          "run_id": {
+            "type": "string",
+            "description": "The server's id for the run (ComfyUI's prompt id)."
+          },
+          "client_id": {
+            "type": "string",
+            "description": "The page or client that sent it, as it named itself to the server. Absent when it gave none."
+          },
+          "number": {
+            "type": "number",
+            "description": "Its place in the server's order (the queue's number)."
+          },
+          "server": {
+            "type": "string",
+            "description": "The server it came from, as the collector reaches it (`host:port`)."
+          }
+        },
+        "required": [
+          "run_id"
+        ]
+      }
+    },
+    "run:started": {
+      "description": "A run on a ComfyUI server's queue started running. Producer: a collector beside a ComfyUI server (`source: comfyui`). The server tells a run's progress only to the page that sent it, so the collector reads the queue and the history whenever the server says the queue changed, and writes what it sees changed.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ts": {
+            "type": "string",
+            "description": "RFC 3339. When it happened: the server's own time for the run when it gives one (the time it was sent; when it started, ended), else when the collector saw it."
+          },
+          "rx_ts": {
+            "type": "string",
+            "description": "RFC 3339. When the collector received it (§2.05)."
+          },
+          "run_id": {
+            "type": "string",
+            "description": "The server's id for the run (ComfyUI's prompt id)."
+          },
+          "server": {
+            "type": "string",
+            "description": "The server it came from, as the collector reaches it (`host:port`)."
+          }
+        },
+        "required": [
+          "run_id"
+        ]
+      }
+    },
+    "run:done": {
+      "description": "A run on a ComfyUI server ended well. Producer: a collector beside a ComfyUI server (`source: comfyui`). The server tells a run's progress only to the page that sent it, so the collector reads the queue and the history whenever the server says the queue changed, and writes what it sees changed.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ts": {
+            "type": "string",
+            "description": "RFC 3339. When it happened: the server's own time for the run when it gives one (the time it was sent; when it started, ended), else when the collector saw it."
+          },
+          "rx_ts": {
+            "type": "string",
+            "description": "RFC 3339. When the collector received it (§2.05)."
+          },
+          "run_id": {
+            "type": "string",
+            "description": "The server's id for the run (ComfyUI's prompt id)."
+          },
+          "outputs": {
+            "type": "integer",
+            "description": "How many files its output nodes made (images, video, audio)."
+          },
+          "server": {
+            "type": "string",
+            "description": "The server it came from, as the collector reaches it (`host:port`)."
+          }
+        },
+        "required": [
+          "run_id"
+        ]
+      }
+    },
+    "run:failed": {
+      "description": "A run on a ComfyUI server stopped at an error. Producer: a collector beside a ComfyUI server (`source: comfyui`). The server tells a run's progress only to the page that sent it, so the collector reads the queue and the history whenever the server says the queue changed, and writes what it sees changed.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ts": {
+            "type": "string",
+            "description": "RFC 3339. When it happened: the server's own time for the run when it gives one (the time it was sent; when it started, ended), else when the collector saw it."
+          },
+          "rx_ts": {
+            "type": "string",
+            "description": "RFC 3339. When the collector received it (§2.05)."
+          },
+          "run_id": {
+            "type": "string",
+            "description": "The server's id for the run (ComfyUI's prompt id)."
+          },
+          "node_id": {
+            "type": "string",
+            "description": "The node it stopped at (its id in the workflow sent)."
+          },
+          "node_type": {
+            "type": "string",
+            "description": "That node's class."
+          },
+          "error": {
+            "type": "string",
+            "description": "The exception's type and message, as the server gave them."
+          },
+          "server": {
+            "type": "string",
+            "description": "The server it came from, as the collector reaches it (`host:port`)."
+          }
+        },
+        "required": [
+          "run_id"
+        ]
+      }
+    },
+    "run:interrupted": {
+      "description": "A run on a ComfyUI server was stopped before it ended (someone pressed stop). Producer: a collector beside a ComfyUI server (`source: comfyui`). The server tells a run's progress only to the page that sent it, so the collector reads the queue and the history whenever the server says the queue changed, and writes what it sees changed.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ts": {
+            "type": "string",
+            "description": "RFC 3339. When it happened: the server's own time for the run when it gives one (the time it was sent; when it started, ended), else when the collector saw it."
+          },
+          "rx_ts": {
+            "type": "string",
+            "description": "RFC 3339. When the collector received it (§2.05)."
+          },
+          "run_id": {
+            "type": "string",
+            "description": "The server's id for the run (ComfyUI's prompt id)."
+          },
+          "node_id": {
+            "type": "string",
+            "description": "The node it was running when stopped, when the server says."
+          },
+          "server": {
+            "type": "string",
+            "description": "The server it came from, as the collector reaches it (`host:port`)."
+          }
+        },
+        "required": [
+          "run_id"
+        ]
+      }
+    },
+    "collector:connected": {
+      "description": "The collector reached the server and is receiving its log and its queue. Producer: a collector beside a ComfyUI server, about itself (`source` its own name). Between a disconnected and the next connected, nothing from the server was received; lines it printed meanwhile are recovered only while the server still keeps them in memory.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ts": {
+            "type": "string",
+            "description": "RFC 3339. When it connected, by the collector's clock."
+          },
+          "server": {
+            "type": "string",
+            "description": "The server it came from, as the collector reaches it (`host:port`)."
+          },
+          "lines_missed": {
+            "type": "boolean",
+            "description": "True when lines may be lost since the last connection: the last line written is no longer among those the server keeps (it restarted, or printed more than it keeps). Absent on the first connection."
+          }
+        },
+        "required": [
+          "server"
+        ]
+      }
+    },
+    "collector:disconnected": {
+      "description": "The collector lost the server (it stopped, or the connection broke) and is trying again. Producer: a collector beside a ComfyUI server, about itself (`source` its own name). Between a disconnected and the next connected, nothing from the server was received; lines it printed meanwhile are recovered only while the server still keeps them in memory.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ts": {
+            "type": "string",
+            "description": "RFC 3339. When it noticed, by the collector's clock."
+          },
+          "server": {
+            "type": "string",
+            "description": "The server it came from, as the collector reaches it (`host:port`)."
+          },
+          "why": {
+            "type": "string",
+            "description": "What failed, in a few words (the connection closed, the server did not answer)."
+          }
+        },
+        "required": [
+          "server"
+        ]
+      }
+    },
+    "tab:opened": {
+      "description": "A workflow tab was opened (a new one, a file, a template, a copy). Producer: a ComfyUI workflow editor's page, about what the person did in it (`source` its name); the page cannot write files, so it hands each record to a collector beside the server, which writes it into its journal with this `ts`.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ts": {
+            "type": "string",
+            "description": "RFC 3339. When it happened, by the page's clock."
+          },
+          "tab": {
+            "type": "string",
+            "description": "The tab's name as shown (the workflow's name, or Untitled)."
+          },
+          "path": {
+            "type": "string",
+            "description": "The file it came from or was saved to, in the server's workflows folder. Absent for one never saved."
+          },
+          "how": {
+            "type": "string",
+            "description": "How: new, file, saved (from the server's workflows), template, duplicate, blueprint (a subgraph blueprint opened to edit), run (the workflow a past run sent), restored (put back when the page opened)."
+          }
+        },
+        "required": [
+          "tab"
+        ]
+      }
+    },
+    "tab:closed": {
+      "description": "A workflow tab was closed. Producer: a ComfyUI workflow editor's page, about what the person did in it (`source` its name); the page cannot write files, so it hands each record to a collector beside the server, which writes it into its journal with this `ts`.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ts": {
+            "type": "string",
+            "description": "RFC 3339. When it happened, by the page's clock."
+          },
+          "tab": {
+            "type": "string",
+            "description": "The tab's name as shown (the workflow's name, or Untitled)."
+          },
+          "path": {
+            "type": "string",
+            "description": "The file it came from or was saved to, in the server's workflows folder. Absent for one never saved."
+          },
+          "unsaved": {
+            "type": "boolean",
+            "description": "True when it had changes not saved, and they were dropped by closing it."
+          }
+        },
+        "required": [
+          "tab",
+          "unsaved"
+        ]
+      }
+    },
+    "workflow:saved": {
+      "description": "A workflow was saved to the server's workflows folder. Producer: a ComfyUI workflow editor's page, about what the person did in it (`source` its name); the page cannot write files, so it hands each record to a collector beside the server, which writes it into its journal with this `ts`.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ts": {
+            "type": "string",
+            "description": "RFC 3339. When it happened, by the page's clock."
+          },
+          "tab": {
+            "type": "string",
+            "description": "The tab's name as shown (the workflow's name, or Untitled)."
+          },
+          "path": {
+            "type": "string",
+            "description": "The file it came from or was saved to, in the server's workflows folder. Absent for one never saved."
+          },
+          "as_new": {
+            "type": "boolean",
+            "description": "True when saved under a new name (Save As), not over the file it came from."
+          }
+        },
+        "required": [
+          "tab",
+          "path"
+        ]
+      }
+    },
+    "space:synced": {
+      "description": "Argotty's space is a folder kept the same on the computers signed in to one account; each computer logs what it did with it to a local file (`source: argotty` for the app, `argotty-space` for its command-line tool), with `host` naming the computer, so logs from several computers can be put side by side. One sync with the server that did something (a sync that found nothing to do is not logged), or the first one after a failure.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ms": {
+            "type": "integer",
+            "description": "How long the sync took, retries included."
+          },
+          "did": {
+            "type": "integer",
+            "description": "How many uploads, downloads, deletions and deferrals it made."
+          },
+          "attempts": {
+            "type": "integer",
+            "description": "1 unless a conflict made it start over."
+          },
+          "used": {
+            "type": "integer",
+            "description": "Bytes the account uses on the server after the sync."
+          },
+          "skipped": {
+            "type": "string",
+            "description": "Set when some file was left out (over the quota, a name the server refuses)."
+          }
+        },
+        "required": []
+      }
+    },
+    "space:uploaded": {
+      "description": "A file in the space was sent to the server.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Space-relative path, components separated by `/` on every OS."
+          },
+          "size": {
+            "type": "integer",
+            "description": "Bytes."
+          },
+          "rev": {
+            "type": "integer",
+            "description": "The server's revision of the file (each upload of a path counts up)."
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "plain": "{path}"
+    },
+    "space:downloaded": {
+      "description": "A file was written into the space from the server.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Space-relative path, components separated by `/` on every OS."
+          },
+          "size": {
+            "type": "integer",
+            "description": "Bytes."
+          },
+          "rev": {
+            "type": "integer",
+            "description": "The server's revision of the file (each upload of a path counts up)."
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "plain": "{path}"
+    },
+    "space:deferred": {
+      "description": "A file on the server was left there instead of downloaded (too large to fetch unasked); logged the first time each revision is deferred.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Space-relative path, components separated by `/` on every OS."
+          },
+          "size": {
+            "type": "integer",
+            "description": "Bytes."
+          },
+          "rev": {
+            "type": "integer",
+            "description": "The server's revision of the file (each upload of a path counts up)."
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "plain": "{path}"
+    },
+    "space:remote-deleted": {
+      "description": "A file deleted in this computer's space was deleted on the server.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Space-relative path, components separated by `/` on every OS."
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "plain": "{path}"
+    },
+    "space:remote-discarded": {
+      "description": "A file that was on the server but not on this computer was deleted from the server by hand.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Space-relative path, components separated by `/` on every OS."
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "plain": "{path}"
+    },
+    "space:local-removed": {
+      "description": "A file deleted on another computer was removed from this computer's space.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Space-relative path, components separated by `/` on every OS."
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "plain": "{path}"
+    },
+    "space:conflict-renamed": {
+      "description": "This computer's version of a file and the server's both changed: this computer's was kept under another name before the server's was downloaded. Nothing is overwritten.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "Space-relative path, components separated by `/` on every OS."
+          },
+          "to": {
+            "type": "string",
+            "description": "Space-relative path, components separated by `/` on every OS."
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "plain": "{from} -> {to}"
+    },
+    "space:skipped": {
+      "description": "One step of a sync was left out and the rest went on.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "step": {
+            "type": "string",
+            "description": "The kind of step (upload, download, ...)."
+          },
+          "path": {
+            "type": "string",
+            "description": "Space-relative path, components separated by `/` on every OS."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why, as the server or the app names it (quota_exceeded, ...)."
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      }
+    },
+    "space:dir-created": {
+      "description": "A folder was made in the space by hand.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Space-relative path, components separated by `/` on every OS."
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "plain": "{path}"
+    },
+    "space:note-created": {
+      "description": "An empty note was made in the space by hand.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Space-relative path, components separated by `/` on every OS."
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "plain": "{path}"
+    },
+    "space:renamed": {
+      "description": "A file or folder in the space was renamed by hand.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "Space-relative path, components separated by `/` on every OS."
+          },
+          "to": {
+            "type": "string",
+            "description": "Space-relative path, components separated by `/` on every OS."
+          },
+          "dir": {
+            "type": "boolean",
+            "description": "true for a folder."
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "plain": "{from} -> {to}"
+    },
+    "space:moved": {
+      "description": "Files or folders were moved within the space (dragged onto a folder, or cut and pasted).",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Space-relative paths."
+          },
+          "to": {
+            "type": "string",
+            "description": "The space-relative folder it went into; empty for the top of the space."
+          },
+          "placed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Space-relative paths of what was placed."
+          },
+          "via": {
+            "type": "string",
+            "description": "`cut` when it was a cut and paste."
+          }
+        },
+        "required": [
+          "paths",
+          "to"
+        ]
+      }
+    },
+    "space:copied": {
+      "description": "Files or folders were copied within the space.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Space-relative paths."
+          },
+          "to": {
+            "type": "string",
+            "description": "The space-relative folder it went into; empty for the top of the space."
+          },
+          "placed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Space-relative paths of what was placed."
+          }
+        },
+        "required": [
+          "paths",
+          "to"
+        ]
+      }
+    },
+    "space:moved-in": {
+      "description": "Files from outside the space were moved into it (a file manager's Cut, pasted): the originals are gone.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Absolute paths outside the space, as the file manager or the drop gave them."
+          },
+          "to": {
+            "type": "string",
+            "description": "The space-relative folder it went into; empty for the top of the space."
+          },
+          "placed": {
+            "type": "integer",
+            "description": "How many files ended up in the space."
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      }
+    },
+    "space:copied-in": {
+      "description": "Files from outside the space were copied into it (dropped, or copied and pasted).",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Absolute paths outside the space, as the file manager or the drop gave them."
+          },
+          "to": {
+            "type": "string",
+            "description": "The space-relative folder it went into; empty for the top of the space."
+          },
+          "placed": {
+            "type": "integer",
+            "description": "How many files ended up in the space."
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      }
+    },
+    "space:clipboard-copied": {
+      "description": "Files in the space were put on the system clipboard, to paste elsewhere.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Space-relative paths."
+          }
+        },
+        "required": [
+          "paths"
+        ]
+      }
+    },
+    "space:cut": {
+      "description": "Files in the space were marked to be moved by the next paste.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Space-relative paths."
+          }
+        },
+        "required": [
+          "paths"
+        ]
+      }
+    },
+    "space:pasted": {
+      "description": "Files from the system clipboard were pasted into the space; space:moved-in or space:copied-in follows.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Absolute paths outside the space, as the file manager or the drop gave them."
+          },
+          "to": {
+            "type": "string",
+            "description": "The space-relative folder it went into; empty for the top of the space."
+          },
+          "cut": {
+            "type": "boolean",
+            "description": "true when the clipboard said cut (move)."
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      }
+    },
+    "space:dropped": {
+      "description": "Files were dropped onto the space; space:moved (from inside) or space:copied-in (from outside) follows.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Absolute paths as the drop gave them."
+          },
+          "to": {
+            "type": "string",
+            "description": "The space-relative folder it went into; empty for the top of the space."
+          }
+        },
+        "required": [
+          "from"
+        ]
+      }
+    },
+    "space:deleted": {
+      "description": "Files were deleted from the space by hand.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Space-relative paths."
+          },
+          "kept": {
+            "type": "integer",
+            "description": "How many could not be deleted (changed meanwhile)."
+          },
+          "notHere": {
+            "type": "integer",
+            "description": "How many were only on the server (deleted there)."
+          }
+        },
+        "required": [
+          "paths"
+        ]
+      }
+    },
+    "space:empty-dirs-removed": {
+      "description": "Empty folders were removed (empty folders exist only on the computer that made them).",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Space-relative paths."
+          }
+        },
+        "required": [
+          "paths"
+        ]
+      }
+    },
+    "space:put": {
+      "description": "`argotty-space put` copied a file or folder into the space.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "The path given on the command line."
+          },
+          "placed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Space-relative paths of what was placed."
+          }
+        },
+        "required": [
+          "from"
+        ]
+      },
+      "plain": "{from}"
+    },
+    "space:removed": {
+      "description": "`argotty-space rm` deleted a file from the space.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Space-relative path, components separated by `/` on every OS."
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "plain": "{path}"
+    },
+    "space:download-requested": {
+      "description": "`argotty-space get` asked the app to download a file that was deferred.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Space-relative path, components separated by `/` on every OS."
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "plain": "{path}"
+    },
+    "space:failed": {
+      "description": "Something the space was doing failed. `action` says what it tried; the other fields are the ones the same step logs when it succeeds. A sync failure is logged when its reason changes, not on every retry.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "sync, upload, download, remove-local, conflict-rename, mkdir, new-note, rename, move, copy, move-in, copy-in, clipboard-copy, put."
+          },
+          "error": {
+            "type": "string",
+            "description": "The error as text."
+          },
+          "reason": {
+            "type": "string",
+            "description": "For a sync: network, unauthorized, ..."
+          },
+          "result": {
+            "type": "string",
+            "description": "For a download: `changed` when the file appeared meanwhile (it is never overwritten)."
+          }
+        },
+        "required": [
+          "action"
         ]
       }
     }
