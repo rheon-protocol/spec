@@ -64,7 +64,8 @@ that decision, not this one.
 
 So: an agent is found by **reading the ancestry**, not by reading `actor`. A reader
 that wants "which tool attached" queries the chain; `actor` answers "what name did
-somebody choose to aggregate by", and stays empty when nobody chose one (§2.3).
+somebody choose to aggregate by". When nobody chose one it is absent — or, in a shell's
+journal, the OS name labelled as such (§2.3).
 
 ### 2.2 No vendor tables
 
@@ -88,8 +89,17 @@ there, and a producer must not fill a declaration field from `USER` / `LOGNAME`:
 the OS name is already recorded as an observation, and copying it into the claim
 column adds no information while making an unclaimed action look claimed.
 
-A shell's `actor` may fall back to `USER` / `LOGNAME`, labelled `actor_src: user` /
-`logname`. That is an OS-given name reported as such, not a claim, and is allowed.
+**One exception: a shell's own journal** (`cmd:*`, `session:*`, `fs:cd`, `job:*` and the
+other records a shell writes about itself). Its `actor` may fall back to `USER` /
+`LOGNAME`, and to the literal `unknown` when there is neither, labelled `actor_src: user` /
+`logname` / `unknown` on the session's first record. That is an OS-given name reported as
+such, not a claim. **Only `actor_src` tells the two apart**, so a reader that wants
+declared names selects on `actor_src` (`explicit`, `audit_actor`, `agent`), not on `actor`
+being present.
+
+No other producer does this. A session daemon's `attach:*` records leave `actor` out when
+the client claimed nothing.
+
 On Windows neither variable exists; the OS gives the name in `USERNAME`, which is
 read in `USER`'s place and labelled the same way (`actor_src: user` — the label says
 what kind of name it is, not which variable spelled it). It is not read on unix,
@@ -195,7 +205,10 @@ Pick each variable explicitly. A prefix such as `CLAUDE_*` also matches secrets
 - A neutral name, read by every producer that follows this policy. **It is the only
   variable an administrator needs to know.**
 - Resolution order for the claimed name:
-  `AUDIT_ACTOR` → tool self-declaration (`AI_AGENT`) → none.
+  `AUDIT_ACTOR` → tool self-declaration (`AI_AGENT`) → none. After "none", the field is
+  left out; a shell's journal continues with the OS name (§2.3). A host that embeds a
+  shell may set the name in code, and that comes before all of these
+  (`actor_src: explicit`).
 - A reader may still meet `hsh_actor` as an `actor_src` value. It came from an older,
   product-specific variable that no producer reads any more; the ledger is
   append-only, so the value survives in old records. Retiring an input is not the
@@ -274,8 +287,9 @@ missing.
 - `AUDIT_ACTOR` is read by both producers (`actor_src: audit_actor`), and the
   ancestry has its own fields (`ancestry`, `ancestry_src`). Both entered the registry
   in the same round as their first producer, as every closed enum here does.
-- `actor` is a declaration-only column (§2.1). The producers record the ancestry in
-  its own field.
+- `actor` is never filled from the ancestry (§2.1), which the producers record in its own
+  field. In a shell's journal it may hold the OS name (§2.3); elsewhere it holds
+  declarations only.
 - Ancestry has a producer on every desktop OS — Linux, macOS and Windows
   (`toolhelp` is registered as the Windows mechanism, with `:denied` marked as having
   no producer there). iOS and Android record `unimplemented:`.

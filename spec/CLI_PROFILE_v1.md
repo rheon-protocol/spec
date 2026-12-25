@@ -204,6 +204,9 @@ record whose `event` is `complete`.
 - Its `type` stays the producer's own. Recognition is on `event` and position, so
   a producer that already ends with a summary (`{"type":"eye-stats",
   "event":"complete",…}`) is conformant as it stands.
+- It **needs no entry in the Signal Registry**, and neither does the `truncated` mark
+  below: both are recognised by `event` and position, whatever the `type`. A validator
+  does not warn about them (PROTOCOL_v1 §7).
 
 **A producer that observes the present** (§2.5, `observes` in PIPE_MANIFEST v1)
 **SHOULD** carry `ts` on its terminator: the moment the observation was taken, in the

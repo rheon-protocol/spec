@@ -97,11 +97,21 @@ producers can tie or cross**; do not order a merged stream on time alone.
 
 ### 2.05.3 Reading across producers, while the names are still mixed
 
-A consumer **SHOULD** take the first field present:
+A consumer **SHOULD** read `ts`. When a record has none, an older spelling stands in
+for it — **only for the signals that used it as one**:
 
-```
-ts  ??  modified  ??  timestamp
-```
+| Older spelling | Stands in for `ts` on |
+|---|---|
+| `modified` | `cmd:run`, `cmd:end`, `attach:start`, `attach:end` |
+| `timestamp` | `ad:published`, `notification:published`, `file:created`, `file:written`, `file:appended`, `file:replaced`, `file:moved` |
+
+On any other signal those names are ordinary payload, and a consumer **MUST NOT** read
+them as the time of the event. `modified` on `file:*` is the file's mtime (§2.05.1), and
+on `diff:completed` it is a count. A record with neither `ts` nor a listed older
+spelling does not say when it happened; that is the answer, not a gap to fill from the
+nearest date.
+
+The table is closed: it lists names already retired, and a new signal writes `ts`.
 
 ⭐ This mirrors OpenTelemetry's own rule ("use `Timestamp` if present, otherwise
 `ObservedTimestamp`") — a fallback order written into the spec is the standard
@@ -112,8 +122,8 @@ spelling. The fallback order above is
 what makes old records readable, and it is not a temporary measure.
 
 Producers that write an emission time use `ts`. Earlier records may carry
-`modified` or `timestamp` for the same meaning, which is why the fallback chain is
-permanent. Renaming `file:*.modified` (an object's mtime) to `mtime` is deferred: it
+`modified` or `timestamp` for the same meaning, on the signals listed above, which is
+why the fallback is permanent. Renaming `file:*.modified` (an object's mtime) to `mtime` is deferred: it
 would resolve only the created-vs-modified misreading, which §2.05.1 already
 addresses in prose.
 
@@ -332,7 +342,10 @@ current name, and no `schema` or `plain` of its own:
 5. Look up `type:event` in the registry (a retired name resolves to its
    `replaced_by`, §6.2).
 6. If found, require the schema's `required` fields.
-7. Unknown `type:event` → **warn and continue** (do not reject).
+7. Unknown `type:event` → **warn and continue** (do not reject). The end marks of
+   CLI_PROFILE §2.9 are not unknown: a stream's last record whose `event` is `complete`
+   or `truncated` is recognised by its position, needs no registry entry, and is not
+   warned about.
 8. Unknown extra fields → allowed.
 
 Reference validators (Python / Rust) are in `spec/validation.md`.

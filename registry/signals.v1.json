@@ -3563,6 +3563,24 @@
         "required": ["iface"]
       }
     },
+    "socket:observed": {
+      "description": "One socket that waits for others (rheon-sockets), the records version of ss -ltunp: a TCP socket that listens or a UDP socket without a peer. An owner the observer may not see is null, never a guess; the terminator counts them (owner_unknown) and the processes that could not be inspected (processes_unreadable).",
+      "plain": "{proto} {state} {addr} {port} {pid?-} {process?-}",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "proto": {"enum": ["tcp", "udp"]},
+          "addr": {"type": "string", "description": "the local address, IPv4 or IPv6, without brackets"},
+          "port": {"type": "integer"},
+          "state": {"enum": ["listening", "unconnected"], "description": "tcp: listening; udp: unconnected"},
+          "uid": {"type": ["integer", "null"], "description": "the user the socket belongs to"},
+          "pid": {"type": ["integer", "null"], "description": "the lowest of pids"},
+          "process": {"type": ["string", "null"], "description": "the name of pid, as the kernel keeps it (15 bytes on Linux)"},
+          "pids": {"type": ["array", "null"], "items": {"type": "integer"}, "description": "every visible process that holds the socket, ascending"}
+        },
+        "required": ["proto", "addr", "port", "state", "uid", "pid", "process", "pids"]
+      }
+    },
     "pipe:installed": {
       "description": "One installed pipe, as `rheon list --json` reports it: what its declaration says it is, where it sits in a pipeline, and what the binary on the shelf answers.",
       "plain": "{id}\t{description}",
@@ -4347,11 +4365,19 @@
           },
           "x": {
             "type": "number",
-            "description": "A click at a point (no ref) — x in CSS pixels from the viewport's left."
+            "description": "A pointer verb at a point (no ref) — x in CSS pixels from the viewport's left; for do:\"drag\", where it started."
           },
           "y": {
             "type": "number",
-            "description": "A click at a point — y in CSS pixels from the viewport's top."
+            "description": "A pointer verb at a point (no ref) — y in CSS pixels from the viewport's top; for do:\"drag\", where it started."
+          },
+          "to_x": {
+            "type": "number",
+            "description": "do:\"drag\" with no `to` ref: the point dropped at — x in CSS pixels."
+          },
+          "to_y": {
+            "type": "number",
+            "description": "do:\"drag\" with no `to` ref: the point dropped at — y in CSS pixels."
           },
           "files": {
             "type": "array",
@@ -4463,11 +4489,19 @@
           },
           "x": {
             "type": "number",
-            "description": "A click at a point (no ref) — x in CSS pixels from the viewport's left."
+            "description": "A pointer verb at a point (no ref) — x in CSS pixels from the viewport's left; for do:\"drag\", where it started."
           },
           "y": {
             "type": "number",
-            "description": "A click at a point — y in CSS pixels from the viewport's top."
+            "description": "A pointer verb at a point (no ref) — y in CSS pixels from the viewport's top; for do:\"drag\", where it started."
+          },
+          "to_x": {
+            "type": "number",
+            "description": "do:\"drag\" with no `to` ref: the point dropped at — x in CSS pixels."
+          },
+          "to_y": {
+            "type": "number",
+            "description": "do:\"drag\" with no `to` ref: the point dropped at — y in CSS pixels."
           },
           "files": {
             "type": "array",
@@ -4680,6 +4714,159 @@
         "required": [
           "session",
           "rounds"
+        ]
+      }
+    },
+    "page:styles-read": {
+      "description": "The agent asked why an element looks the way it does (hand_styles / browse_styles): which CSS declarations won. Only how the element was named and the counts are written — never the selector, the property or the rules. Producers: marrow-browse (its own Chrome) and a browser extension (the person's Chrome); `source` says which.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ts": {
+            "type": "string",
+            "description": "RFC 3339. When the producer wrote the record (the MCP server's clock)."
+          },
+          "session": {
+            "type": "string",
+            "description": "The producer's session id."
+          },
+          "url": {
+            "type": "string",
+            "description": "Redacted URL: origin, path and parameter NAMES."
+          },
+          "by": {
+            "type": "string",
+            "enum": [
+              "ref",
+              "selector"
+            ],
+            "description": "How the element was named."
+          },
+          "ok": {
+            "type": "boolean",
+            "description": "false when no answer was given (no such element, not a property)."
+          },
+          "declarations": {
+            "type": "integer",
+            "description": "How many winning declarations there were."
+          },
+          "unconfirmed": {
+            "type": "integer",
+            "description": "How many properties had a value the winning declaration does not explain."
+          }
+        },
+        "required": [
+          "session",
+          "by",
+          "ok"
+        ]
+      }
+    },
+    "page:compared": {
+      "description": "The agent remembered a screen, or compared it with the remembered one (hand_compare / browse_compare). Counts only — never which elements, values or text. Producers: marrow-browse (its own Chrome) and a browser extension (the person's Chrome); `source` says which.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ts": {
+            "type": "string",
+            "description": "RFC 3339. When the producer wrote the record (the MCP server's clock)."
+          },
+          "session": {
+            "type": "string",
+            "description": "The producer's session id."
+          },
+          "url": {
+            "type": "string",
+            "description": "Redacted URL: origin, path and parameter NAMES."
+          },
+          "do": {
+            "type": "string",
+            "enum": [
+              "mark",
+              "diff"
+            ],
+            "description": "mark: the screen was remembered. diff: it was compared."
+          },
+          "ok": {
+            "type": "boolean",
+            "description": "false when it could not be done (no such part, another page)."
+          },
+          "elements": {
+            "type": "integer",
+            "description": "mark: how many elements were remembered."
+          },
+          "changed": {
+            "type": "integer",
+            "description": "diff: elements with a value of their own that differs."
+          },
+          "added": {
+            "type": "integer",
+            "description": "diff: elements that were not there before."
+          },
+          "gone": {
+            "type": "integer",
+            "description": "diff: elements that are not there any more."
+          },
+          "moved": {
+            "type": "integer",
+            "description": "diff: elements only pushed or stretched by the others."
+          },
+          "live": {
+            "type": "integer",
+            "description": "diff: elements left out because they change by themselves."
+          }
+        },
+        "required": [
+          "session",
+          "do",
+          "ok"
+        ]
+      }
+    },
+    "page:storage-read": {
+      "description": "The agent looked at what a page has stored (hand_storage / browse_storage). How many entries, never a name or a value; a count is absent when that storage was not asked for or could not be read. Producers: marrow-browse (its own Chrome) and a browser extension (the person's Chrome); `source` says which.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ts": {
+            "type": "string",
+            "description": "RFC 3339. When the producer wrote the record (the MCP server's clock)."
+          },
+          "session": {
+            "type": "string",
+            "description": "The producer's session id."
+          },
+          "url": {
+            "type": "string",
+            "description": "Redacted URL: origin, path and parameter NAMES."
+          },
+          "cookies": {
+            "type": "integer",
+            "description": "Cookies that apply to the page."
+          },
+          "local": {
+            "type": "integer",
+            "description": "localStorage entries."
+          },
+          "session_storage": {
+            "type": "integer",
+            "description": "sessionStorage entries."
+          },
+          "indexeddb": {
+            "type": "integer",
+            "description": "IndexedDB databases."
+          },
+          "caches": {
+            "type": "integer",
+            "description": "Cache storage caches."
+          },
+          "changed": {
+            "type": "integer",
+            "description": "Entries new, changed or gone since the session's last look; 0 on the first."
+          }
+        },
+        "required": [
+          "session"
         ]
       }
     },
