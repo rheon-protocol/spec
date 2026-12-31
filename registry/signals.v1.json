@@ -33,7 +33,7 @@
       }
     },
     "file:created": {
-      "description": "A new file was created (rheon-eye). A directory is the same type with is_dir true. Older producers wrote eye:* instead. rheon-write's mkdir emits file:created too.",
+      "description": "A new file was created (rheon-eye, rheon-watch). A directory is the same type with is_dir true. Older producers wrote eye:* instead. rheon-write's mkdir emits file:created too.",
       "schema": {
         "type": "object",
         "properties": {
@@ -73,7 +73,7 @@
           "ts": {
             "type": "string",
             "format": "date-time",
-            "description": "When rheon-write wrote the record (spec PROTOCOL_v1 2.05). RFC 3339, six fractional digits, Z."
+            "description": "When rheon-write wrote the record, or rheon-watch noticed the change (spec PROTOCOL_v1 2.05). RFC 3339, six fractional digits, Z."
           },
           "timestamp": {
             "type": "string",
@@ -87,7 +87,7 @@
       }
     },
     "file:modified": {
-      "description": "A file's content or metadata changed (rheon-eye). A directory is the same type with is_dir true. Older producers wrote eye:* instead.",
+      "description": "A file's content or metadata changed (rheon-eye, rheon-watch). A directory is the same type with is_dir true. Older producers wrote eye:* instead.",
       "schema": {
         "type": "object",
         "properties": {
@@ -109,6 +109,11 @@
           "extension": {
             "type": "string",
             "description": "The file name's extension without the dot (rheon-eye). Empty for none."
+          },
+          "ts": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the change was noticed (rheon-watch, spec PROTOCOL_v1 2.05). RFC 3339, six fractional digits, Z."
           }
         },
         "required": [
@@ -118,7 +123,7 @@
       }
     },
     "file:deleted": {
-      "description": "A file was removed (rheon-eye). A directory is the same type with is_dir true. Older producers wrote eye:* instead.",
+      "description": "A file was removed (rheon-eye, rheon-watch). A directory is the same type with is_dir true. Older producers wrote eye:* instead.",
       "schema": {
         "type": "object",
         "properties": {
@@ -132,6 +137,11 @@
           "extension": {
             "type": "string",
             "description": "The file name's extension without the dot (rheon-eye). Empty for none."
+          },
+          "ts": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the change was noticed (rheon-watch, spec PROTOCOL_v1 2.05). RFC 3339, six fractional digits, Z."
           }
         },
         "required": [
@@ -3301,20 +3311,53 @@
       }
     },
     "file:moved": {
-      "description": "rheon-write moved the file (dest says where). type is the subject (the file); event is what happened to it. Older records may carry write:moved.",
+      "description": "A file has a new name or place: path is the old one, dest the new one (rheon-write, rheon-watch). A directory is the same type with is_dir true; what is in it moved along and has no records of its own. Older records may carry write:moved.",
       "schema": {
         "type": "object",
         "properties": {
-          "path": { "type": "string", "description": "The path as given." },
-          "target": { "type": "string", "description": "The file name (last component)." },
-          "mode": { "type": "string", "description": "overwrite / append / replace / move / mkdir." },
-          "dest": { "type": ["string", "null"], "description": "move only: where it went." },
-          "lines_written": { "type": "integer" },
-          "bytes_written": { "type": "integer" },
-          "ts": { "type": "string", "format": "date-time", "description": "When rheon-write wrote the record (spec PROTOCOL_v1 2.05). RFC 3339, six fractional digits, Z." },
-          "timestamp": { "type": "string", "format": "date-time", "description": "Legacy spelling of `ts` (rheon-write before 2026-11). No longer emitted; kept so archived records still parse. See spec/PROTOCOL_v1.md 2.05." }
+          "path": {
+            "type": "string",
+            "description": "Where it was, as given."
+          },
+          "target": {
+            "type": "string",
+            "description": "The file name (last component)."
+          },
+          "mode": {
+            "type": "string",
+            "description": "overwrite / append / replace / move / mkdir."
+          },
+          "dest": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where it is now. What was there before is replaced."
+          },
+          "is_dir": {
+            "type": "boolean",
+            "description": "true for a directory; absent or false for a file."
+          },
+          "lines_written": {
+            "type": "integer"
+          },
+          "bytes_written": {
+            "type": "integer"
+          },
+          "ts": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When rheon-write wrote the record, or rheon-watch noticed the change (spec PROTOCOL_v1 2.05). RFC 3339, six fractional digits, Z."
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Legacy spelling of `ts` (rheon-write before 2026-11). No longer emitted; kept so archived records still parse. See spec/PROTOCOL_v1.md 2.05."
+          }
         },
-        "required": ["path"]
+        "required": [
+          "path"
+        ]
       }
     },
     "entry:observed": {
