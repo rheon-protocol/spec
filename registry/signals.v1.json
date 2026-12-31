@@ -3213,6 +3213,20 @@
         "required": ["path"]
       }
     },
+    "file:duplicated": {
+      "description": "One group of files with the same content (rheon-dupes), the most wasteful group first. Hard links are one file under their first name. Files that could not be examined are counted by the terminator (skipped).",
+      "plain": "{wasted} {size} {paths}",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "size": { "type": "integer", "description": "Bytes of one of the files." },
+          "paths": { "type": "array", "items": { "type": "string" }, "description": "The files, two or more, in byte order." },
+          "wasted": { "type": "integer", "description": "Bytes that deleting all but one would free: size times one less than the number of paths." },
+          "sha256": { "type": "string", "description": "Lower-case hex of the content, when asked for (--sha256)." }
+        },
+        "required": ["size", "paths", "wasted"]
+      }
+    },
     "file:read": {
       "description": "A file read within a token budget (rheon-read). Older records may carry ctx:read.",
       "plain": "{content}",
@@ -3579,6 +3593,128 @@
           "pids": {"type": ["array", "null"], "items": {"type": "integer"}, "description": "every visible process that holds the socket, ascending"}
         },
         "required": ["proto", "addr", "port", "state", "uid", "pid", "process", "pids"]
+      }
+    },
+    "service:observed": {
+      "description": "One systemd service and how it last ended (rheon-units). Descriptions, commands and environments are left out: they can hold keys.",
+      "plain": "{name} {active} {result?-}",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "name": {"type": "string"},
+          "aliases": {"type": "array", "items": {"type": "string"}, "description": "The other names it goes by."},
+          "load": {"type": "string", "description": "In systemd's words; not-found for one that is not there."},
+          "active": {"type": "string"},
+          "sub": {"type": "string"},
+          "unit_file": {"type": ["string", "null"], "description": "enabled, static, transient, ...; null when there is no unit file."},
+          "result": {"type": ["string", "null"], "description": "In systemd's words: success, exit-code, signal, timeout, ...; null while it has not changed its state since systemd loaded it."},
+          "exit_code": {"type": ["integer", "null"], "description": "What the main process ended with; null unless it ended by itself."},
+          "signal": {"type": ["integer", "null"], "description": "The number of the signal that ended it; null unless one did."},
+          "last_run_failed": {"type": ["boolean", "null"], "description": "Whether the last run ended in a failure, also after the mark was taken away (reset-failed); null when it has not ended or cannot be told."},
+          "pid": {"type": ["integer", "null"], "description": "The main process; null when none runs."},
+          "start_time": {"type": ["string", "null"], "description": "UTC with microseconds"},
+          "exit_time": {"type": ["string", "null"], "description": "UTC with microseconds"},
+          "change_time": {"type": ["string", "null"], "description": "When the state last changed, UTC with microseconds."},
+          "restarts": {"type": "integer", "description": "How often systemd restarted it by itself."},
+          "triggered_by": {"type": "array", "items": {"type": "string"}, "description": "The timers, sockets and paths that start it."}
+        },
+        "required": ["name", "load", "active", "sub", "result", "exit_code", "signal", "last_run_failed", "pid"]
+      }
+    },
+    "timer:observed": {
+      "description": "One systemd timer: when it goes off next and when it last did (rheon-units). How what it started went is in the service:observed of the unit in activates.",
+      "plain": "{name} {next_time?-} {activates?-}",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "name": {"type": "string"},
+          "aliases": {"type": "array", "items": {"type": "string"}, "description": "The other names it goes by."},
+          "load": {"type": "string", "description": "In systemd's words; not-found for one that is not there."},
+          "active": {"type": "string"},
+          "sub": {"type": "string"},
+          "unit_file": {"type": ["string", "null"], "description": "enabled, static, transient, ...; null when there is no unit file."},
+          "result": {"type": ["string", "null"], "description": "The timer's own, not that of what it starts."},
+          "next_time": {"type": ["string", "null"], "description": "UTC with microseconds; null when nothing is planned."},
+          "last_time": {"type": ["string", "null"], "description": "UTC with microseconds; null when it has not gone off."},
+          "activates": {"type": ["string", "null"], "description": "The unit it starts."},
+          "persistent": {"type": ["boolean", "null"], "description": "Whether a turn missed while the machine was off is made up for."},
+          "change_time": {"type": ["string", "null"], "description": "When the state last changed, UTC with microseconds."}
+        },
+        "required": ["name", "load", "active", "sub", "next_time", "last_time", "activates"]
+      }
+    },
+    "change:observed": {
+      "description": "One path that differs in a git work tree (rheon-git), the records version of git status. The terminator says which branch and commit it stands on.",
+      "plain": "{index} {worktree} {path}",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "path": {"type": "string", "description": "Relative to the current directory; an untracked directory ends in /."},
+          "path_b64": {"type": "string", "description": "Base64 of the bytes of path, only when they are not UTF-8."},
+          "index": {"type": "string", "description": "What is staged: unchanged, modified, type-changed, added, deleted, renamed, copied, untracked or unmerged."},
+          "worktree": {"type": "string", "description": "What is not staged, in the same words."},
+          "orig_path": {"type": ["string", "null"], "description": "Where a rename or a copy came from."},
+          "orig_path_b64": {"type": "string", "description": "Base64 of the bytes of orig_path, only when they are not UTF-8."},
+          "similarity": {"type": ["integer", "null"], "description": "How alike the two are, in percent."},
+          "conflict": {"type": ["string", "null"], "description": "What happened on each side: both-modified, deleted-by-us, ...; null when there is no conflict."},
+          "submodule": {"type": ["object", "null"], "properties": {"commit_changed": {"type": "boolean"}, "modified": {"type": "boolean"}, "untracked": {"type": "boolean"}}, "description": "null for anything but a submodule."}
+        },
+        "required": ["path", "index", "worktree", "orig_path", "similarity", "conflict", "submodule"]
+      }
+    },
+    "commit:observed": {
+      "description": "One commit of a git repository (rheon-git), the records version of git log. The two dates are as git wrote them: to the second, with the offset of whoever made it.",
+      "plain": "{hash} {commit_date?-} {subject}",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "hash": {"type": "string"},
+          "parents": {"type": "array", "items": {"type": "string"}, "description": "None for the first commit, two or more for a merge."},
+          "author": {"type": ["string", "null"], "description": "Through .mailmap; null when git cannot read one."},
+          "author_b64": {"type": "string", "description": "Base64 of the bytes of author, only when they are not UTF-8."},
+          "author_email": {"type": ["string", "null"], "description": "Only when asked for (--email)."},
+          "author_email_b64": {"type": "string", "description": "Base64 of the bytes of author_email, only when they are not UTF-8."},
+          "author_date": {"type": ["string", "null"]},
+          "commit_date": {"type": ["string", "null"]},
+          "subject": {"type": "string", "description": "The first paragraph on one line; it may be empty."},
+          "subject_b64": {"type": "string", "description": "Base64 of the bytes of subject, only when they are not UTF-8."}
+        },
+        "required": ["hash", "parents", "author", "author_date", "commit_date", "subject"]
+      }
+    },
+    "branch:observed": {
+      "description": "One local branch of a git repository (rheon-git). ahead, behind and unpushed are as of the last fetch or push: nothing is asked of the remote.",
+      "plain": "{branch} {commit} {upstream?-} {unpushed?-}",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "branch": {"type": "string"},
+          "branch_b64": {"type": "string", "description": "Base64 of the bytes of branch, only when they are not UTF-8."},
+          "current": {"type": "boolean", "description": "Whether it is checked out here; in another work tree does not count."},
+          "commit": {"type": "string"},
+          "commit_date": {"type": ["string", "null"], "description": "As git wrote it: to the second, with its offset."},
+          "upstream": {"type": ["string", "null"], "description": "The branch it follows; null when it follows none."},
+          "upstream_b64": {"type": "string", "description": "Base64 of the bytes of upstream, only when they are not UTF-8."},
+          "upstream_gone": {"type": ["boolean", "null"], "description": "true when that branch is no longer there; null when it follows none."},
+          "ahead": {"type": ["integer", "null"]},
+          "behind": {"type": ["integer", "null"]},
+          "unpushed": {"type": ["integer", "null"], "description": "Its commits that are on no branch of any remote; null when there is no remote."}
+        },
+        "required": ["branch", "current", "commit", "commit_date", "upstream", "upstream_gone", "ahead", "behind", "unpushed"]
+      }
+    },
+    "finding:reported": {
+      "description": "One line that does not follow this specification, or a warning about one (rheon-check).",
+      "plain": "{path?-}:{line?-}: {level}: {message}",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "level": {"enum": ["error", "warning"]},
+          "path": {"type": "string", "description": "Left out for standard input."},
+          "line": {"type": ["integer", "null"], "description": "From 1."},
+          "message": {"type": "string"}
+        },
+        "required": ["level", "message"]
       }
     },
     "pipe:installed": {
