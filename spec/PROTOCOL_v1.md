@@ -102,7 +102,7 @@ for it — **only for the signals that used it as one**:
 
 | Older spelling | Stands in for `ts` on |
 |---|---|
-| `modified` | `cmd:run`, `cmd:end`, `attach:start`, `attach:end` |
+| `modified` | `cmd:run`, `cmd:end`, `session:start`, `session:end`, `job:started`, `job:stopped`, `job:resumed`, `job:completed`, `fs:cd`, `fs:source`, `env:set`, `env:unset`, `env:append`, `env:unexport`, `alias:set`, `expansion:resolved`, `prompt:expanded`, `stream:data`, `seal:checkpoint`, `attach:start`, `attach:end` |
 | `timestamp` | `ad:published`, `notification:published`, `file:created`, `file:written`, `file:appended`, `file:replaced`, `file:moved` |
 
 On any other signal those names are ordinary payload, and a consumer **MUST NOT** read
